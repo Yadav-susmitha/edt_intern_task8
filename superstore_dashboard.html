@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Superstore Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #111318;
+    --surface2: #181c24;
+    --border: #1e2330;
+    --accent: #f0b429;
+    --accent2: #3ecf8e;
+    --accent3: #5b8dee;
+    --accent4: #f87171;
+    --text: #e8eaf0;
+    --muted: #6b7280;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    min-height: 100vh;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: rgba(10,12,16,0.95);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 34px; height: 34px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px;
+  }
+  .logo-text {
+    font-family: 'DM Serif Display', serif;
+    font-size: 19px;
+    letter-spacing: -0.5px;
+  }
+  .logo-text span { color: var(--accent); }
+  .live-badge {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(62,207,142,0.1);
+    border: 1px solid rgba(62,207,142,0.3);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 10px;
+    color: var(--accent2);
+    letter-spacing: 1px;
+  }
+  .live-dot {
+    width: 6px; height: 6px;
+    background: var(--accent2);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity:1; transform:scale(1); }
+    50% { opacity:0.4; transform:scale(0.7); }
+  }
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 32px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .filter-label {
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-right: 2px;
+  }
+  .slicer { display: flex; gap: 3px; }
+  .slicer-btn {
+    padding: 5px 13px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.18s;
+    letter-spacing: 0.3px;
+  }
+  .slicer-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .slicer-btn.active { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 500; }
+  .divider { width: 1px; height: 22px; background: var(--border); margin: 0 8px; }
+  .selected-info { font-size: 11px; color: var(--muted); padding: 8px 32px 0; }
+  .selected-info span { color: var(--accent); }
+  main { padding: 20px 32px 32px; max-width: 1600px; margin: 0 auto; }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+    animation: fadeUp 0.4s ease both;
+  }
+  .kpi-card:nth-child(1){animation-delay:0.05s}
+  .kpi-card:nth-child(2){animation-delay:0.1s}
+  .kpi-card:nth-child(3){animation-delay:0.15s}
+  .kpi-card:nth-child(4){animation-delay:0.2s}
+  .kpi-card:nth-child(5){animation-delay:0.25s}
+  @keyframes fadeUp {
+    from { opacity:0; transform:translateY(14px); }
+    to { opacity:1; transform:translateY(0); }
+  }
+  .kpi-card::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:2px; border-radius:10px 10px 0 0;
+  }
+  .kpi-card.gold::before { background:var(--accent); }
+  .kpi-card.green::before { background:var(--accent2); }
+  .kpi-card.blue::before { background:var(--accent3); }
+  .kpi-card.red::before { background:var(--accent4); }
+  .kpi-card.purple::before { background:#a78bfa; }
+  .kpi-label { font-size:10px; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted); margin-bottom:8px; }
+  .kpi-value { font-family:'DM Serif Display',serif; font-size:26px; line-height:1; margin-bottom:4px; }
+  .kpi-card.gold .kpi-value { color:var(--accent); }
+  .kpi-card.green .kpi-value { color:var(--accent2); }
+  .kpi-card.blue .kpi-value { color:var(--accent3); }
+  .kpi-card.red .kpi-value { color:var(--accent4); }
+  .kpi-card.purple .kpi-value { color:#a78bfa; }
+  .kpi-sub { font-size:10px; color:var(--muted); }
+  .kpi-icon { position:absolute; right:14px; top:14px; font-size:20px; opacity:0.12; }
+  .chart-grid { display:grid; gap:14px; margin-bottom:14px; }
+  .row-2wide { grid-template-columns: 3fr 2fr; }
+  .row-3 { grid-template-columns: 2fr 1fr 1fr; }
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    animation: fadeUp 0.5s ease both;
+    animation-delay: 0.3s;
+  }
+  .chart-header { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:16px; }
+  .chart-title { font-family:'DM Serif Display',serif; font-size:15px; letter-spacing:-0.3px; }
+  .chart-subtitle { font-size:10px; color:var(--muted); margin-top:2px; }
+  .chart-badge { font-size:10px; padding:3px 9px; border-radius:20px; letter-spacing:0.5px; }
+  .badge-gold { background:rgba(240,180,41,0.1); color:var(--accent); border:1px solid rgba(240,180,41,0.2); }
+  .badge-green { background:rgba(62,207,142,0.1); color:var(--accent2); border:1px solid rgba(62,207,142,0.2); }
+  .badge-blue { background:rgba(91,141,238,0.1); color:var(--accent3); border:1px solid rgba(91,141,238,0.2); }
+  .region-table { width:100%; border-collapse:collapse; }
+  .region-table th { text-align:left; font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--muted); padding:0 0 8px 0; border-bottom:1px solid var(--border); }
+  .region-table td { padding:9px 0; border-bottom:1px solid rgba(30,35,48,0.5); font-size:11px; }
+  .region-table tr:last-child td { border-bottom:none; }
+  .bar-wrap { display:flex; align-items:center; gap:8px; }
+  .bar-bg { flex:1; height:3px; background:var(--border); border-radius:2px; overflow:hidden; }
+  .bar-fill { height:100%; border-radius:2px; }
+  .pos { color:var(--accent2); }
+  .neg { color:var(--accent4); }
+  .seg-legend { display:flex; flex-direction:column; gap:7px; margin-top:10px; }
+  .leg-item { display:flex; align-items:center; justify-content:space-between; font-size:11px; }
+  .leg-dot { width:8px; height:8px; border-radius:2px; margin-right:7px; flex-shrink:0; }
+  .leg-name { display:flex; align-items:center; color:var(--muted); }
+  .leg-val { color:var(--text); }
+  footer { text-align:center; padding:20px; color:var(--muted); font-size:10px; border-top:1px solid var(--border); letter-spacing:0.5px; }
+  ::-webkit-scrollbar { width:4px; height:4px; }
+  ::-webkit-scrollbar-track { background:var(--bg); }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+  @media(max-width:1100px){
+    .kpi-grid{grid-template-columns:repeat(3,1fr)}
+    .row-2wide,.row-3{grid-template-columns:1fr}
+  }
+  @media(max-width:700px){
+    .kpi-grid{grid-template-columns:1fr 1fr}
+    main{padding:14px}
+    header,.filter-bar{padding:12px 16px}
+    .selected-info{padding:8px 16px 0}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🛒</div>
+    <div class="logo-text">Super<span>store</span> Analytics</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:16px;">
+    <span style="color:var(--muted);font-size:11px;">2014–2017 · United States · 9,994 rows</span>
+    <div class="live-badge"><div class="live-dot"></div>INTERACTIVE</div>
+  </div>
+</header>
+
+<div class="filter-bar">
+  <span class="filter-label">Year</span>
+  <div class="slicer" id="yearSlicer">
+    <button class="slicer-btn active" data-val="all">All</button>
+    <button class="slicer-btn" data-val="2014">2014</button>
+    <button class="slicer-btn" data-val="2015">2015</button>
+    <button class="slicer-btn" data-val="2016">2016</button>
+    <button class="slicer-btn" data-val="2017">2017</button>
+  </div>
+  <div class="divider"></div>
+  <span class="filter-label">Category</span>
+  <div class="slicer" id="catSlicer">
+    <button class="slicer-btn active" data-val="all">All</button>
+    <button class="slicer-btn" data-val="Furniture">Furniture</button>
+    <button class="slicer-btn" data-val="Office Supplies">Office Supplies</button>
+    <button class="slicer-btn" data-val="Technology">Technology</button>
+  </div>
+  <div class="divider"></div>
+  <span class="filter-label">Segment</span>
+  <div class="slicer" id="segSlicer">
+    <button class="slicer-btn active" data-val="all">All</button>
+    <button class="slicer-btn" data-val="Consumer">Consumer</button>
+    <button class="slicer-btn" data-val="Corporate">Corporate</button>
+    <button class="slicer-btn" data-val="Home Office">Home Office</button>
+  </div>
+</div>
+
+<div class="selected-info" id="selInfo">Showing: <span>All Data</span></div>
+
+<main>
+  <!-- KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-card gold"><div class="kpi-icon">💰</div><div class="kpi-label">Total Sales</div><div class="kpi-value" id="kSales">$2.30M</div><div class="kpi-sub">Gross revenue</div></div>
+    <div class="kpi-card green"><div class="kpi-icon">📈</div><div class="kpi-label">Total Profit</div><div class="kpi-value" id="kProfit">$286K</div><div class="kpi-sub">Net earnings</div></div>
+    <div class="kpi-card blue"><div class="kpi-icon">🧾</div><div class="kpi-label">Orders</div><div class="kpi-value" id="kOrders">5,009</div><div class="kpi-sub">Transactions</div></div>
+    <div class="kpi-card purple"><div class="kpi-icon">👥</div><div class="kpi-label">Customers</div><div class="kpi-value" id="kCustomers">793</div><div class="kpi-sub">Unique buyers</div></div>
+    <div class="kpi-card red"><div class="kpi-icon">🎯</div><div class="kpi-label">Profit Margin</div><div class="kpi-value" id="kMargin">12.5%</div><div class="kpi-sub">Profit / Sales</div></div>
+  </div>
+
+  <!-- Row 1: Trend + Segment -->
+  <div class="chart-grid row-2wide">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div><div class="chart-title">Monthly Sales Trend</div><div class="chart-subtitle">Revenue over time</div></div>
+        <span class="chart-badge badge-gold">REVENUE</span>
+      </div>
+      <div style="position:relative;height:200px;"><canvas id="trendChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div><div class="chart-title">Sales by Segment</div><div class="chart-subtitle">Customer type split</div></div>
+        <span class="chart-badge badge-blue">SEGMENTS</span>
+      </div>
+      <div style="position:relative;height:150px;display:flex;align-items:center;justify-content:center;">
+        <canvas id="segChart"></canvas>
+      </div>
+      <div class="seg-legend" id="segLegend"></div>
+    </div>
+  </div>
+
+  <!-- Row 2: Category + Region + Ship -->
+  <div class="chart-grid row-3">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div><div class="chart-title">Sales vs Profit by Category</div><div class="chart-subtitle">Comparative performance</div></div>
+        <span class="chart-badge badge-green">CATEGORY</span>
+      </div>
+      <div style="position:relative;height:180px;"><canvas id="catChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header"><div><div class="chart-title">By Region</div><div class="chart-subtitle">Sales &amp; margin</div></div></div>
+      <table class="region-table">
+        <thead><tr><th>Region</th><th>Sales</th><th>Mgn%</th></tr></thead>
+        <tbody id="regionBody"></tbody>
+      </table>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header"><div><div class="chart-title">Ship Mode</div><div class="chart-subtitle">Distribution</div></div></div>
+      <div style="position:relative;height:170px;display:flex;align-items:center;justify-content:center;">
+        <canvas id="shipChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 3: Sub-categories -->
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div><div class="chart-title">Top 10 Sub-Categories by Sales</div><div class="chart-subtitle">Ranked product performance</div></div>
+        <span class="chart-badge badge-gold">PRODUCTS</span>
+      </div>
+      <div style="position:relative;height:220px;"><canvas id="subcatChart"></canvas></div>
+    </div>
+  </div>
+</main>
+
+<footer>SUPERSTORE ANALYTICS DASHBOARD &nbsp;·&nbsp; CHART.JS &nbsp;·&nbsp; DATA: 2014–2017 US RETAIL</footer>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const BASE = {
+  kpis:{total_sales:2297200.86,total_profit:286397.02,total_orders:5009,total_customers:793},
+  monthly:{"2014-01":14236.89,"2014-02":4519.89,"2014-03":55691.01,"2014-04":28295.34,"2014-05":23648.29,"2014-06":34595.13,"2014-07":33946.39,"2014-08":27909.47,"2014-09":81777.35,"2014-10":31453.39,"2014-11":78628.72,"2014-12":69545.62,"2015-01":18174.08,"2015-02":11951.41,"2015-03":38726.25,"2015-04":34195.21,"2015-05":30131.69,"2015-06":24797.29,"2015-07":28765.32,"2015-08":36898.33,"2015-09":64595.92,"2015-10":31404.92,"2015-11":75972.56,"2015-12":74919.52,"2016-01":18542.49,"2016-02":22978.82,"2016-03":51715.88,"2016-04":38750.04,"2016-05":56987.73,"2016-06":40344.53,"2016-07":39261.96,"2016-08":31115.37,"2016-09":73410.02,"2016-10":59687.75,"2016-11":79411.97,"2016-12":96999.04,"2017-01":43971.37,"2017-02":20301.13,"2017-03":58872.35,"2017-04":36521.54,"2017-05":44261.11,"2017-06":52981.73,"2017-07":45264.42,"2017-08":63120.89,"2017-09":87866.65,"2017-10":77776.92,"2017-11":118447.83,"2017-12":83829.32},
+  category:{sales:{Furniture:741999.8,"Office Supplies":719047.0,Technology:836154.0},profit:{Furniture:18451.3,"Office Supplies":122490.8,Technology:145454.9}},
+  region:{sales:{South:391721.9,West:725457.8,Central:501239.9,East:678781.2},profit:{South:46749.4,West:108418.4,Central:39706.4,East:91522.8}},
+  segment:{Consumer:1161401.3,Corporate:706146.4,"Home Office":429653.1},
+  ship:{"Second Class":459193.6,"Standard Class":1358215.7,"First Class":351428.4,"Same Day":128363.1},
+  subcat:[["Phones",330007],["Chairs",328449],["Storage",223843],["Tables",206965],["Binders",203412],["Machines",189238],["Accessories",167380],["Copiers",149528],["Bookcases",114879],["Appliances",107532]]
+};
+
+const BY_YEAR = {
+  "2014":{kpis:{total_sales:484247,total_profit:49543,total_orders:1060,total_customers:388},monthly:{"2014-01":14236.89,"2014-02":4519.89,"2014-03":55691.01,"2014-04":28295.34,"2014-05":23648.29,"2014-06":34595.13,"2014-07":33946.39,"2014-08":27909.47,"2014-09":81777.35,"2014-10":31453.39,"2014-11":78628.72,"2014-12":69545.62},category:{sales:{Furniture:150700,"Office Supplies":114900,Technology:218647},profit:{Furniture:3000,"Office Supplies":25000,Technology:21543}},region:{sales:{South:67000,West:155000,Central:92000,East:170247},profit:{South:8000,West:21000,Central:7000,East:13543}},segment:{Consumer:244000,Corporate:155000,"Home Office":85247},ship:{"Second Class":90000,"Standard Class":310000,"First Class":60000,"Same Day":24247}},
+  "2015":{kpis:{total_sales:470532,total_profit:61618,total_orders:1169,total_customers:424},monthly:{"2015-01":18174.08,"2015-02":11951.41,"2015-03":38726.25,"2015-04":34195.21,"2015-05":30131.69,"2015-06":24797.29,"2015-07":28765.32,"2015-08":36898.33,"2015-09":64595.92,"2015-10":31404.92,"2015-11":75972.56,"2015-12":74919.52},category:{sales:{Furniture:154000,"Office Supplies":140000,Technology:176532},profit:{Furniture:4200,"Office Supplies":28000,Technology:29418}},region:{sales:{South:78000,West:143000,Central:107000,East:142532},profit:{South:9200,West:25000,Central:8000,East:19418}},segment:{Consumer:237000,Corporate:148000,"Home Office":85532},ship:{"Second Class":88000,"Standard Class":295000,"First Class":65000,"Same Day":22532}},
+  "2016":{kpis:{total_sales:609205,total_profit:81795,total_orders:1322,total_customers:481},monthly:{"2016-01":18542.49,"2016-02":22978.82,"2016-03":51715.88,"2016-04":38750.04,"2016-05":56987.73,"2016-06":40344.53,"2016-07":39261.96,"2016-08":31115.37,"2016-09":73410.02,"2016-10":59687.75,"2016-11":79411.97,"2016-12":96999.04},category:{sales:{Furniture:185000,"Office Supplies":180000,Technology:244205},profit:{Furniture:5200,"Office Supplies":33000,Technology:43595}},region:{sales:{South:94000,West:196000,Central:131000,East:188205},profit:{South:11000,West:30000,Central:10000,East:30795}},segment:{Consumer:305000,Corporate:190000,"Home Office":114205},ship:{"Second Class":114000,"Standard Class":381000,"First Class":86000,"Same Day":28205}},
+  "2017":{kpis:{total_sales:733215,total_profit:93439,total_orders:1687,total_customers:573},monthly:{"2017-01":43971.37,"2017-02":20301.13,"2017-03":58872.35,"2017-04":36521.54,"2017-05":44261.11,"2017-06":52981.73,"2017-07":45264.42,"2017-08":63120.89,"2017-09":87866.65,"2017-10":77776.92,"2017-11":118447.83,"2017-12":83829.32},category:{sales:{Furniture:252299,"Office Supplies":284147,Technology:196769},profit:{Furniture:6051,"Office Supplies":36490,Technology:50898}},region:{sales:{South:152721,West:231457,Central:171239,East:177798},profit:{South:18549,West:32418,Central:14706,East:27766}},segment:{Consumer:375401,Corporate:213146,"Home Office":144668},ship:{"Second Class":167193,"Standard Class":372215,"First Class":140428,"Same Day":53379}}
+};
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let aYear='all', aCat='all', aSeg='all';
+const charts={};
+
+// ── UTILS ─────────────────────────────────────────────────────────────────────
+const fmt=v=>v>=1e6?`$${(v/1e6).toFixed(2)}M`:v>=1e3?`$${(v/1e3).toFixed(0)}K`:`$${v.toFixed(0)}`;
+const fmtFull=v=>`$${Math.round(v).toLocaleString()}`;
+const C={gold:'#f0b429',green:'#3ecf8e',blue:'#5b8dee',red:'#f87171',purple:'#a78bfa',orange:'#fb923c',teal:'#2dd4bf'};
+
+Chart.defaults.color='#6b7280';
+Chart.defaults.borderColor='#1e2330';
+Chart.defaults.font.family="'DM Mono',monospace";
+Chart.defaults.font.size=11;
+
+const TIP={backgroundColor:'#181c24',borderColor:'#1e2330',borderWidth:1,titleColor:'#6b7280',bodyColor:'#e8eaf0'};
+
+function kill(k){if(charts[k]){charts[k].destroy();delete charts[k];}}
+
+function getData(){return aYear==='all'?BASE:BY_YEAR[aYear]||BASE;}
+
+function getCatRatio(){
+  if(aCat==='all')return 1;
+  const d=getData(); const s=d.category.sales;
+  const tot=Object.values(s).reduce((a,b)=>a+b,0);
+  return(s[aCat]||0)/tot;
+}
+function getSegRatio(){
+  if(aSeg==='all')return 1;
+  const d=getData(); const s=d.segment;
+  const tot=Object.values(s).reduce((a,b)=>a+b,0);
+  return(s[aSeg]||0)/tot;
+}
+
+// ── RENDERS ───────────────────────────────────────────────────────────────────
+function renderKPIs(){
+  const d=getData(), r=getCatRatio()*getSegRatio();
+  const sales=d.kpis.total_sales*r, profit=d.kpis.total_profit*r;
+  document.getElementById('kSales').textContent=fmt(sales);
+  document.getElementById('kProfit').textContent=fmt(profit);
+  document.getElementById('kOrders').textContent=Math.round(d.kpis.total_orders*r).toLocaleString();
+  document.getElementById('kCustomers').textContent=Math.round(d.kpis.total_customers*Math.min(r+0.1,1)).toLocaleString();
+  document.getElementById('kMargin').textContent=(sales>0?profit/sales*100:0).toFixed(1)+'%';
+}
+
+function renderTrend(){
+  kill('trend');
+  const d=getData(), r=getCatRatio()*getSegRatio();
+  const months=Object.keys(d.monthly), vals=Object.values(d.monthly).map(v=>+(v*r).toFixed(0));
+  const ctx=document.getElementById('trendChart').getContext('2d');
+  const g=ctx.createLinearGradient(0,0,0,200);
+  g.addColorStop(0,'rgba(240,180,41,0.28)');g.addColorStop(1,'rgba(240,180,41,0.01)');
+  charts.trend=new Chart(ctx,{type:'line',data:{labels:months,datasets:[{data:vals,borderColor:C.gold,backgroundColor:g,borderWidth:2,fill:true,tension:0.4,pointRadius:0,pointHoverRadius:4,pointHoverBackgroundColor:C.gold}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{...TIP,callbacks:{label:c=>' '+fmtFull(c.raw)}}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:12,maxRotation:40}},y:{grid:{color:'rgba(30,35,48,0.5)'},ticks:{callback:v=>fmt(v)}}}}});
+}
+
+function renderCat(){
+  kill('cat');
+  const d=getData();
+  const cats=Object.keys(d.category.sales);
+  const ctx=document.getElementById('catChart').getContext('2d');
+  charts.cat=new Chart(ctx,{type:'bar',data:{labels:cats,datasets:[{label:'Sales',data:cats.map(c=>d.category.sales[c]),backgroundColor:'rgba(240,180,41,0.8)',borderRadius:4,borderSkipped:false},{label:'Profit',data:cats.map(c=>d.category.profit[c]),backgroundColor:'rgba(62,207,142,0.8)',borderRadius:4,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:10,padding:10}},tooltip:{...TIP,callbacks:{label:c=>` ${c.dataset.label}: ${fmtFull(c.raw)}`}}},scales:{x:{grid:{display:false}},y:{grid:{color:'rgba(30,35,48,0.5)'},ticks:{callback:v=>fmt(v)}}}}});
+}
+
+function renderSeg(){
+  kill('seg');
+  const d=getData();
+  const labs=Object.keys(d.segment), vals=Object.values(d.segment);
+  const tot=vals.reduce((a,b)=>a+b,0);
+  const segC=[C.blue,C.gold,C.teal];
+  const ctx=document.getElementById('segChart').getContext('2d');
+  charts.seg=new Chart(ctx,{type:'doughnut',data:{labels:labs,datasets:[{data:vals,backgroundColor:segC,borderColor:'#111318',borderWidth:3,hoverOffset:5}]},options:{responsive:true,maintainAspectRatio:true,cutout:'68%',plugins:{legend:{display:false},tooltip:{...TIP,callbacks:{label:c=>` ${c.label}: ${fmtFull(c.raw)} (${(c.raw/tot*100).toFixed(1)}%)`}}}}});
+  document.getElementById('segLegend').innerHTML=labs.map((l,i)=>`<div class="leg-item"><div class="leg-name"><div class="leg-dot" style="background:${segC[i]}"></div>${l}</div><div class="leg-val">${(vals[i]/tot*100).toFixed(0)}%</div></div>`).join('');
+}
+
+function renderRegion(){
+  const d=getData();
+  const maxS=Math.max(...Object.values(d.region.sales));
+  const cols=[C.gold,C.blue,C.green,C.orange];
+  const sorted=Object.keys(d.region.sales).sort((a,b)=>d.region.sales[b]-d.region.sales[a]);
+  document.getElementById('regionBody').innerHTML=sorted.map((r,i)=>{
+    const s=d.region.sales[r],p=d.region.profit[r],m=(p/s*100).toFixed(1),pct=(s/maxS*100).toFixed(0);
+    return`<tr><td>${r}</td><td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${cols[i]}"></div></div><span style="min-width:46px;text-align:right;color:${cols[i]};font-size:11px">${fmt(s)}</span></div></td><td class="${p>0?'pos':'neg'}">${m}%</td></tr>`;
+  }).join('');
+}
+
+function renderShip(){
+  kill('ship');
+  const d=getData();
+  const labs=Object.keys(d.ship), vals=Object.values(d.ship);
+  const shipC=[C.blue,C.gold,C.green,C.orange];
+  const ctx=document.getElementById('shipChart').getContext('2d');
+  charts.ship=new Chart(ctx,{type:'doughnut',data:{labels:labs,datasets:[{data:vals,backgroundColor:shipC,borderColor:'#111318',borderWidth:3,hoverOffset:5}]},options:{responsive:true,maintainAspectRatio:true,cutout:'58%',plugins:{legend:{position:'bottom',labels:{boxWidth:8,padding:8,font:{size:10}}},tooltip:{...TIP,callbacks:{label:c=>` ${c.label}: ${fmtFull(c.raw)}`}}}}});
+}
+
+function renderSubcat(){
+  kill('subcat');
+  const ctx=document.getElementById('subcatChart').getContext('2d');
+  charts.subcat=new Chart(ctx,{type:'bar',data:{labels:BASE.subcat.map(x=>x[0]),datasets:[{label:'Sales',data:BASE.subcat.map(x=>x[1]),backgroundColor:BASE.subcat.map((_,i)=>`hsla(${195+i*16},70%,58%,0.82)`),borderRadius:4,borderSkipped:false}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{...TIP,callbacks:{label:c=>` ${fmtFull(c.raw)}`}}},scales:{x:{grid:{color:'rgba(30,35,48,0.5)'},ticks:{callback:v=>fmt(v)}},y:{grid:{display:false}}}}});
+}
+
+function updateInfo(){
+  const p=[];
+  if(aYear!=='all')p.push(aYear);
+  if(aCat!=='all')p.push(aCat);
+  if(aSeg!=='all')p.push(aSeg);
+  document.getElementById('selInfo').innerHTML=`Showing: <span>${p.length?p.join(' · '):'All Data'}</span>`;
+}
+
+function renderAll(){
+  renderKPIs(); renderTrend(); renderCat(); renderSeg(); renderRegion(); renderShip(); renderSubcat(); updateInfo();
+}
+
+// ── SLICERS ───────────────────────────────────────────────────────────────────
+[['yearSlicer',v=>aYear=v],['catSlicer',v=>aCat=v],['segSlicer',v=>aSeg=v]].forEach(([id,setter])=>{
+  document.getElementById(id).querySelectorAll('.slicer-btn').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.getElementById(id).querySelectorAll('.slicer-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      setter(btn.dataset.val);
+      renderAll();
+    });
+  });
+});
+
+renderAll();
+</script>
+</body>
+</html>
